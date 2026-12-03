@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -171,7 +172,7 @@ fun LibraryScreen(vm: AppViewModel, ui: UiState) {
         ) {
             // The name takes whatever the buttons leave rather than a spacer's share: a row that
             // outgrows the screen then clips the tail of the name, not the last button off the end.
-            Wordmark(logoSize = 22.dp, modifier = Modifier.weight(1f))
+            Wordmark(height = 28.dp, modifier = Modifier.weight(1f))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 // The watchlist and the channels list are both a third/fourth view of the same
                 // grid, not screens of their own: they belong in the switch that already chooses
@@ -190,7 +191,8 @@ fun LibraryScreen(vm: AppViewModel, ui: UiState) {
                     selected = state.kind,
                     onSelect = { vm.library.setKind(it) },
                 )
-                PillButton("Search", onClick = { vm.openSearch() }, dense = true, modifier = Modifier.focusRequester(headerFocus))
+                // An icon, not a word: the tabs' capitals need the room.
+                PillButton("", onClick = { vm.openSearch() }, icon = Icons.Default.Search, dense = true, modifier = Modifier.focusRequester(headerFocus))
                 // Sort and genres belong to a pool. The wall is already in the order it wants.
                 PillButton("${sortName(state.sort)} ▾", onClick = { sortOpen = true }, dense = true, enabled = !noPool)
                 val n = state.include.size + state.exclude.size

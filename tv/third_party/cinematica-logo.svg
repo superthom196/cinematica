@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- Cinematica's logo: a film reel lifted out of its can. Black on a white tile; each piece is
+       edged in white so they stay apart.
+       The same drawing is in ui/Logo.kt, res/drawable/ic_launcher_*.xml, make-banner.py and the
+       web player's header (server/index.html): change them together. -->
+  <rect width="512" height="512" rx="96" fill="#fff"/>
+  <g transform="translate(256 258) scale(1.2) translate(-256 -258)">
+  <path fill="#111" fill-rule="evenodd" d="M106 268a150 56 0 1 0 300 0a150 56 0 1 0 -300 0zM134 268a122 42 0 1 0 244 0a122 42 0 1 0 -244 0z"/>
+  <path fill="#111" stroke="#fff" stroke-width="12" d="M148 218a108 108 0 1 0 216 0a108 108 0 1 0 -216 0z"/>
+  <g fill="#fff">
+    <circle cx="256" cy="160" r="23"/><circle cx="311" cy="200" r="23"/><circle cx="290" cy="265" r="23"/>
+    <circle cx="222" cy="265" r="23"/><circle cx="201" cy="200" r="23"/><circle cx="256" cy="218" r="9"/>
+  </g>
+  <path fill="none" stroke="#fff" stroke-width="12" stroke-linejoin="round" d="M106 268a150 56 0 0 0 300 0L406 356a150 56 0 0 1 -300 0z"/>
+  <path fill="#111" d="M106 268a150 56 0 0 0 300 0L406 356a150 56 0 0 1 -300 0z"/>
+  </g>
+</svg>

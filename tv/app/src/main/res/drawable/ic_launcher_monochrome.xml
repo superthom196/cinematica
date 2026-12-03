@@ -1,0 +1,20 @@
+<!-- The logo in one colour for themed icons. With no white to edge the pieces, the gaps are cut out:
+     the can's rim stops short of the reel and of the can's front, and the reel stops short of the
+     front (clip paths; a circle drawn the other way round is a hole under the non-zero rule). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:scaleX="0.18" android:scaleY="0.18" android:translateX="7.92" android:translateY="7.56">
+        <group>
+            <clip-path android:pathData="M0 0H512V262H0Z M256 104a114 114 0 1 0 0 228a114 114 0 1 0 0 -228Z" />
+            <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+                android:pathData="M106 268a150 56 0 1 0 300 0a150 56 0 1 0 -300 0zM134 268a122 42 0 1 0 244 0a122 42 0 1 0 -244 0z" />
+        </group>
+        <group>
+            <clip-path android:pathData="M0 0H512V262H406A150 56 0 0 1 106 262H0Z" />
+            <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+                android:pathData="M148 218a108 108 0 1 0 216 0a108 108 0 1 0 -216 0zM233 160a23 23 0 1 0 46 0a23 23 0 1 0 -46 0zM288 200a23 23 0 1 0 46 0a23 23 0 1 0 -46 0zM267 265a23 23 0 1 0 46 0a23 23 0 1 0 -46 0zM199 265a23 23 0 1 0 46 0a23 23 0 1 0 -46 0zM178 200a23 23 0 1 0 46 0a23 23 0 1 0 -46 0zM247 218a9 9 0 1 0 18 0a9 9 0 1 0 -18 0z" />
+        </group>
+        <path android:fillColor="#FFFFFFFF"
+            android:pathData="M106 268a150 56 0 0 0 300 0L406 356a150 56 0 0 1 -300 0z" />
+    </group>
+</vector>

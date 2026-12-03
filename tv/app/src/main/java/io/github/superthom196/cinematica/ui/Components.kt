@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
@@ -38,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -45,18 +47,13 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
@@ -69,7 +66,6 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.crossfade
-import io.github.superthom196.cinematica.R
 
 /** A focusable, clickable panel with the app's focus treatment: white ring, slight grow. */
 @Composable
@@ -144,9 +140,8 @@ fun PillButton(
 }
 
 /**
- * One pill, two (or more) segments, exactly one of them on: the header's Films | Series switch.
- * The chosen segment is filled in the accent; the rest sit greyed inside the same pill, so the
- * control reads as a single switch rather than a row of buttons.
+ * The header's tabs (Movies, Series, Channels, Watchlist), exactly one of them on: capitals, the
+ * chosen one in the accent on a raised pill, the rest muted.
  */
 @Composable
 fun SegmentedPill(
@@ -157,24 +152,24 @@ fun SegmentedPill(
 ) {
     val pill = RoundedCornerShape(50)
     Row(
-        modifier.background(CinematicaColors.Surface, pill).padding(3.dp),
-        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp),
+        modifier,
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp),
     ) {
         options.forEach { (key, label) ->
             val on = key == selected
             FocusSurface(
                 onClick = { if (!on) onSelect(key) },
                 shape = pill,
-                container = if (on) CinematicaColors.Accent else Color.Transparent,
-                focusedContainer = if (on) CinematicaColors.AccentBright else CinematicaColors.SurfaceHigh,
+                container = if (on) CinematicaColors.SurfaceHigh else Color.Transparent,
+                focusedContainer = CinematicaColors.SurfaceHigh,
                 scale = 1f,
             ) {
                 Text(
-                    label,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (on) CinematicaColors.OnAccent else CinematicaColors.Muted,
+                    label.uppercase(),
+                    style = TabType,
+                    color = if (on) CinematicaColors.AccentBright else CinematicaColors.Muted,
                     maxLines = 1,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                 )
             }
         }
@@ -243,71 +238,44 @@ fun GridTile(
 }
 
 /**
- * The app's wordmark: the name set in Alfa Slab One, in the ticket's cream.
- *
- * Type rather than `R.drawable.wordmark` — the PNG was drawn for a big box and turned to mush at
- * header size, where this stays crisp at any distance. (The drawable stays in the tree: the
- * launcher banner is still artwork.)
- *
- * [logoSize] is the height of the capitals, not the font size, so a caller sizing the header row
- * gets the letters it asked for. Alfa Slab One's capitals are 0.778 em, and the line box is
- * trimmed to the text itself, so the composable occupies the row and nothing more.
+ * The logo and the name beside it: the reel drawn light on the background with no tile, then CINEMATICA in bold spaced capitals in the TV's own font.
+ * [height] is the logo's; the name's capitals are sized to sit level with it.
  */
 @Composable
-fun Wordmark(logoSize: Dp = 30.dp, modifier: Modifier = Modifier) {
-    Text(
-        text = "CINEMATICA",
-        style = wordmarkStyle(logoSize),
-        color = CinematicaColors.Cream,
-        maxLines = 1,
-        modifier = modifier,
-    )
+fun Wordmark(height: Dp = 28.dp, modifier: Modifier = Modifier) {
+    val logo = remember { cinematicaLogo(CinematicaColors.Text, CinematicaColors.Background) }
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Image(rememberVectorPainter(logo), contentDescription = null, modifier = Modifier.size(height))
+        Spacer(Modifier.width(height * 0.3f))
+        Text(
+            "CINEMATICA",
+            // dp in, sp out: lettering sized to the logo beside it, which a system font scale must not stretch.
+            style = WordmarkType.copy(fontSize = (height.value * 0.75f).sp, lineHeight = (height.value * 0.75f).sp),
+            color = CinematicaColors.Text,
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
 }
 
 /** The wordmark with its tagline under it, for the screens that are nothing but the name. */
 @Composable
 fun WordmarkLockup(
-    logoSize: Dp = 44.dp,
+    height: Dp = 56.dp,
     tagline: String = "Top-rated 4K movies",
     modifier: Modifier = Modifier,
 ) {
     Column(modifier) {
-        Wordmark(logoSize)
-        Spacer(Modifier.height(logoSize * 0.28f))
+        Wordmark(height)
+        Spacer(Modifier.height(height * 0.28f))
         Text(tagline, style = MaterialTheme.typography.bodyLarge, color = CinematicaColors.Muted)
     }
 }
 
-@Composable
-private fun wordmarkStyle(capHeight: Dp): TextStyle = remember(capHeight) {
-    // dp in, sp out: this is display lettering sized to a layout, and a system font scale that
-    // stretched it would only break the row it was measured into.
-    val size = (capHeight.value / CAP_HEIGHT_EM).sp
-    TextStyle(
-        fontFamily = AlfaSlabOne,
-        fontSize = size,
-        // Slab capitals set tight look crowded; a hair of tracking opens them up without the name
-        // reading as spaced-out.
-        letterSpacing = 0.03.em,
-        lineHeight = size,
-        platformStyle = PlatformTextStyle(includeFontPadding = false),
-        lineHeightStyle = LineHeightStyle(
-            alignment = LineHeightStyle.Alignment.Center,
-            trim = LineHeightStyle.Trim.Both,
-        ),
-    )
-}
-
-/** The bundled face, loaded once. Its licence is credited on the settings screen. */
-private val AlfaSlabOne = FontFamily(Font(R.font.alfa_slab_one))
-
-/** Alfa Slab One's capitals, as a fraction of the em (from the font's own OS/2 table). */
-private const val CAP_HEIGHT_EM = 0.778f
-
 /** A provider-supplied image, or a flat placeholder when the url is null. */
 @Composable
 fun PosterImage(url: String?, modifier: Modifier = Modifier, corner: Dp = 8.dp, crossfade: Boolean = false) {
-    Box(modifier.clip(RoundedCornerShape(corner)).background(Color(0xFF23232B))) {
+    Box(modifier.clip(RoundedCornerShape(corner)).background(CinematicaColors.Surface)) {
         if (url != null) {
             val context = LocalPlatformContext.current
             val request = remember(url, crossfade) { ImageRequest.Builder(context).data(url).crossfade(crossfade).build() }
@@ -440,7 +408,7 @@ fun TvTextField(
 
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier) {
-    Text(text.uppercase(), style = MaterialTheme.typography.labelMedium, color = CinematicaColors.Muted, modifier = modifier)
+    Text(text.uppercase(), style = HeadingType, color = CinematicaColors.Muted, modifier = modifier)
 }
 
 @Composable

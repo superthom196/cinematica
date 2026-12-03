@@ -36,7 +36,7 @@ import io.github.superthom196.cinematica.UiState
 fun LoadingScreen(ui: UiState) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Wordmark(logoSize = 48.dp)
+            Wordmark(height = 64.dp)
             VSpace(16.dp)
             Text("Connecting to ${ui.host}…", style = MaterialTheme.typography.bodyLarge, color = CinematicaColors.Muted)
         }
@@ -53,7 +53,7 @@ fun LoadingScreen(ui: UiState) {
 fun SetupRequiredScreen(address: String) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Wordmark(logoSize = 48.dp)
+            Wordmark(height = 64.dp)
             VSpace(16.dp)
             Text("Cinematica needs setting up", style = MaterialTheme.typography.titleLarge)
             VSpace(12.dp)
@@ -89,7 +89,7 @@ fun ConnectScreen(vm: AppViewModel, ui: UiState) {
 
     Row(Modifier.fillMaxSize().padding(horizontal = 40.dp, vertical = 28.dp)) {
         Column(Modifier.width(520.dp)) {
-            WordmarkLockup(logoSize = 44.dp)
+            WordmarkLockup(height = 60.dp)
             VSpace(32.dp)
             SectionLabel("Server address")
             VSpace(10.dp)

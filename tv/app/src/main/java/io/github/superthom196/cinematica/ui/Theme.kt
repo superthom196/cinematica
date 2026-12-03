@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
@@ -36,16 +37,15 @@ object CinematicaColors {
     /** Which [AccentColour] the getters below answer with; set by [CinematicaTheme]. */
     internal var accent by mutableStateOf(AccentColour.Purple)
 
-    val Background = Color(0xFF101014)
-    val Surface = Color(0xFF1B1B22)
-    val SurfaceHigh = Color(0xFF26262F)
+    // Neutral charcoal greys, so posters and the accent carry the colour.
+    val Background = Color(0xFF181818)
+    val Surface = Color(0xFF232323)
+    val SurfaceHigh = Color(0xFF2E2E2E)
     /** The app's one accent, whichever the viewer chose. State-backed, so a change recolours everything. */
     val Accent: Color get() = accent.fill
     val AccentBright: Color get() = accent.bright
     val OnAccent: Color get() = accent.onFill
     val Text = Color(0xFFF5F5F5)
-    /** The wordmark's cream: the colour of the ticket the logo was drawn from. */
-    val Cream = Color(0xFFF3E6C8)
     val Muted = Color(0xFF9E9E9E)
     val Focus = Color(0xFFFFFFFF)
     val Danger = Color(0xFFE5533D)
@@ -97,3 +97,14 @@ fun CinematicaTheme(accent: AccentColour = AccentColour.Purple, content: @Compos
         CompositionLocalProvider(LocalContentColor provides CinematicaColors.Text, content = content)
     }
 }
+
+/**
+ * The name beside the logo: bold capitals, widely spaced, in the TV's own font. Sized by the caller to the logo beside it ([Wordmark]).
+ */
+val WordmarkType = TextStyle(fontWeight = FontWeight.Bold, letterSpacing = 0.1.em)
+
+/** The header's tabs (Movies, Series…): bold spaced capitals, sized so the header's buttons still fit. */
+val TabType = TextStyle(fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.12.em)
+
+/** Section headings: small, bold, letter-spaced, in muted capitals. */
+val HeadingType = TextStyle(fontSize = 12.5.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.16.em)

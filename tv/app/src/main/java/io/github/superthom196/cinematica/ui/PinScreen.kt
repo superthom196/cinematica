@@ -44,7 +44,7 @@ import kotlinx.coroutines.delay
 fun PinScreen(vm: AppViewModel, ui: UiState) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Wordmark(logoSize = 48.dp)
+            Wordmark(height = 64.dp)
             VSpace(28.dp)
             PinPad(
                 title = "Enter your PIN",
