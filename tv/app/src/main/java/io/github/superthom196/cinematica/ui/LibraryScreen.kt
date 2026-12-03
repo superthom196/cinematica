@@ -127,6 +127,25 @@ fun LibraryScreen(vm: AppViewModel, ui: UiState) {
         runCatching { headerFocus.requestFocus() }
     }
 
+    // A cold start draws the saved wall, then the server's rows replace it (LibraryStore.showSaved).
+    // A focused film that is not among the new rows takes the focus away with it, and the remote
+    // would then drive nothing: the focus goes to the tile now in the same place instead.
+    var inGrid by remember { mutableStateOf(false) }
+    var rescueAt by remember { mutableStateOf(-1) }
+    val rescueFocus = remember { FocusRequester() }
+    var showedSaved by remember { mutableStateOf(false) }
+    LaunchedEffect(state.fromDisk) {
+        if (state.fromDisk) { showedSaved = true; return@LaunchedEffect }
+        if (!showedSaved) return@LaunchedEffect
+        showedSaved = false
+        withFrameNanos { }
+        if (inGrid || inHeader || sortOpen || genreOpen || netOpen || followedCount == 0) return@LaunchedEffect
+        rescueAt = vm.library.focusIndex.coerceIn(0, followedCount - 1)
+        withFrameNanos { }
+        runCatching { rescueFocus.requestFocus() }
+        rescueAt = -1
+    }
+
     if (sortOpen) {
         SortDialog(state.sort, onPick = { vm.library.setSort(it) }, onDismiss = { sortOpen = false })
     }
@@ -196,7 +215,7 @@ fun LibraryScreen(vm: AppViewModel, ui: UiState) {
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
             contentPadding = PaddingValues(start = RING_ROOM, end = RING_ROOM, top = RING_ROOM, bottom = 40.dp),
-            modifier = Modifier.fillMaxSize().focusRestorer(),
+            modifier = Modifier.fillMaxSize().focusRestorer().onFocusChanged { inGrid = it.hasFocus },
         ) {
             itemsIndexed(state.movies, key = { i, m -> m.id ?: "row-$i" }) { index, movie ->
                 MovieTile(
@@ -208,7 +227,8 @@ fun LibraryScreen(vm: AppViewModel, ui: UiState) {
                     onLongClick = if (state.kind == LibraryStore.KIND_CHANNEL) null else ({ vm.toggleWatched(movie) }),
                     modifier = Modifier
                         .onFocusChanged { if (it.isFocused) vm.library.rememberFocus(index) }
-                        .then(if (index == focusTarget) Modifier.focusRequester(itemFocus) else Modifier),
+                        .then(if (index == focusTarget) Modifier.focusRequester(itemFocus) else Modifier)
+                        .then(if (index == rescueAt) Modifier.focusRequester(rescueFocus) else Modifier),
                 )
             }
             if (showPopularLabel) {

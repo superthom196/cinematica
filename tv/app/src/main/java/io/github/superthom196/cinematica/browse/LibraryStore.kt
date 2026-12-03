@@ -48,6 +48,11 @@ data class LibraryState(
     val popular: List<Movie> = emptyList(),
     /** Channels only: the `channel_ops` this server's channel provider supports. */
     val channelOps: Set<String> = emptySet(),
+    /**
+     * [movies] are the wall as it stood last time (see [LibraryStore.showSaved]), drawn at once on a
+     * cold start while the server is asked for the same rows again. Their picks may be out of date.
+     */
+    val fromDisk: Boolean = false,
 )
 
 /**
@@ -64,11 +69,18 @@ class LibraryStore(
     private val scope: CoroutineScope,
     private val api: CinematicaApi,
     private val prefs: Prefs,
+    /** Where the first rows of the wall are kept between runs; none keeps nothing. */
+    private val cache: WallCache? = null,
+    /** The server the wall came from: a wall saved from another server is never shown. */
+    private val host: () -> String = { "" },
 ) {
     companion object {
         /** Columns in the grid, and therefore the `limit` on every request. */
         const val COLUMNS = 6
         const val ROWS_AHEAD = 3
+
+        /** How much of the wall is kept for the next cold start: more than one screenful. */
+        const val SAVED_FILMS = COLUMNS * 4
 
         /**
          * The third segment of the header switch: the watchlist, films and series mixed, less
@@ -123,6 +135,21 @@ class LibraryStore(
             val genres = resp?.genres.orEmpty().filter { it.id != null && it.name != null }
             if (genres.isNotEmpty()) _state.update { it.copy(genres = genres) }
         }
+    }
+
+    /**
+     * A cold start: the wall this view showed last time, drawn at once from disk instead of waiting
+     * for the server to resolve its first rows. [pump] then asks the server for the same rows again
+     * ([confirmSaved]) and puts its answer in their place. Call after [restore], before the first
+     * [pump]; does nothing when there is no wall saved for this view on this server.
+     */
+    suspend fun showSaved() {
+        val view = wallView(_state.value) ?: return
+        val saved = cache?.read() ?: return
+        if (saved.host != host() || saved.view != view || saved.movies.isEmpty()) return
+        if (_state.value.movies.isNotEmpty() || wallView(_state.value) != view) return
+        savedSig = (view to saved.movies).hashCode()
+        _state.update { it.copy(movies = saved.movies, fromDisk = true, exhausted = false, failed = false) }
     }
 
     /** The grid says how far it has got; that is the only thing that asks for more films. */
@@ -189,7 +216,7 @@ class LibraryStore(
         focusIndex = 0
         // popular too: switching back to Channels must not show the last visit's Suggested row
         // under an empty followed row while the fresh lists are on their way.
-        _state.update { it.copy(movies = emptyList(), popular = emptyList(), loading = false, exhausted = false, failed = false) }
+        _state.update { it.copy(movies = emptyList(), popular = emptyList(), loading = false, exhausted = false, failed = false, fromDisk = false) }
         pump()
     }
 
@@ -197,6 +224,7 @@ class LibraryStore(
         if (pumpJob?.isActive == true) return
         if (_state.value.kind == KIND_FAV) { pumpShelf(); return }
         if (_state.value.kind == KIND_CHANNEL) { pumpChannels(); return }
+        if (_state.value.fromDisk) { confirmSaved(); return }
         if (!needMore()) { drip(); return }
         val gen = loadGen
         pumpJob = scope.launch {
@@ -241,6 +269,68 @@ class LibraryStore(
             }
             if (gen == loadGen) { _state.update { it.copy(loading = false) }; drip() }
         }
+    }
+
+    /**
+     * The rows drawn from disk, asked of the server again: as many films as are on the grid, from
+     * the top, one row at a time as [pump] asks. The answer replaces the saved films whole (the grid
+     * keys tiles by id, so focus stays on a film that is in both), and paging carries on from there.
+     * A failure leaves the saved wall up and marked failed; the next [pump] asks again.
+     */
+    private fun confirmSaved() {
+        val gen = loadGen
+        val want = _state.value.movies.size
+        pumpJob = scope.launch {
+            _state.update { it.copy(loading = true, failed = false) }
+            val s = _state.value
+            val fresh = ArrayList<Movie>()
+            val seen = HashSet<String>()
+            var at = 0
+            var more = true
+            while (more && fresh.size < want) {
+                val value = runCatching { api.movies(at, COLUMNS, s.sort, s.include, s.exclude, s.kind, s.bias) }.getOrNull()
+                if (gen != loadGen) return@launch
+                if (value == null) {
+                    _state.update { it.copy(loading = false, failed = true) }
+                    return@launch
+                }
+                val page = value.movies.orEmpty()
+                // As in pump: the pinned strip leads the first page, and a repeated id is dropped.
+                val got = if (at == 0) value.pinned + page else page
+                got.forEach { m -> val id = m.id; if (id == null || seen.add(id)) fresh += m }
+                at += page.size
+                more = value.more == true && got.isNotEmpty()
+            }
+            // Whole rows on the grid; a short row waits in pending like any page's, unless the list is done.
+            val take = if (more) (fresh.size / COLUMNS) * COLUMNS else fresh.size
+            pending.clear()
+            pending += fresh.drop(take)
+            offset = at
+            _state.update { it.copy(movies = fresh.take(take), fromDisk = false, loading = false, exhausted = !more) }
+            save()
+            pumpJob = null
+            pump()
+        }
+    }
+
+    /**
+     * The first rows of the wall, kept for the next cold start ([showSaved]): written once they are
+     * all on the grid (or the list is shorter), and again only when they change.
+     */
+    private var savedSig = 0
+
+    private fun save() {
+        val cache = cache ?: return
+        val s = _state.value
+        if (s.fromDisk) return
+        val view = wallView(s) ?: return
+        val first = s.movies.take(SAVED_FILMS)
+        if (first.isEmpty() || (first.size < SAVED_FILMS && !s.exhausted)) return
+        val sig = (view to first).hashCode()
+        if (sig == savedSig) return
+        savedSig = sig
+        val wall = SavedWall(host(), view, first)
+        scope.launch { cache.write(wall) }
     }
 
     /**
@@ -331,6 +421,7 @@ class LibraryStore(
         _state.update { st ->
             st.copy(movies = st.movies.map { m -> if (m.id == id) m.copy(shelf = transform(m.shelf ?: Shelf())) else m })
         }
+        save()
     }
 
     /**
@@ -367,6 +458,7 @@ class LibraryStore(
                 val have = patched.mapNotNull { it.id }.toHashSet()
                 st.copy(movies = page.pinned.filter { m -> m.id?.let { it !in have } == true } + patched)
             }
+            save()
         }
     }
 
@@ -385,6 +477,7 @@ class LibraryStore(
         val row = ArrayList<Movie>(take)
         repeat(take) { row += pending.removeAt(0) }
         _state.update { it.copy(movies = it.movies + row) }
+        save()
     }
 }
 

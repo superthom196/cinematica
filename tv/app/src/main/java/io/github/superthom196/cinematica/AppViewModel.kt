@@ -32,6 +32,7 @@ import io.github.superthom196.cinematica.browse.NetStore
 import io.github.superthom196.cinematica.browse.PlayStore
 import io.github.superthom196.cinematica.browse.PlayTarget
 import io.github.superthom196.cinematica.browse.SearchStore
+import io.github.superthom196.cinematica.browse.WallCache
 import io.github.superthom196.cinematica.data.PinLock
 import io.github.superthom196.cinematica.data.Prefs
 import io.github.superthom196.cinematica.player.PlayStatus
@@ -196,7 +197,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val player: StateFlow<PlayerState> = engine.state
 
     // ---- browsing state, each piece in its own small store -------------------
-    val library = LibraryStore(viewModelScope, api, prefs)
+    val library = LibraryStore(
+        viewModelScope, api, prefs,
+        // The first rows of the wall, kept so a cold start draws them at once.
+        cache = WallCache(java.io.File(application.filesDir, "wall.json")),
+        host = { normaliseBaseUrl(hostCache) },
+    )
     val search = SearchStore(viewModelScope, api)
     val net = NetStore(viewModelScope, api) { text, isError -> toast(text, isError) }
     val play = PlayStore(
@@ -775,14 +781,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
      *  series row carries its S01E01 pick (that is what the server checked to list it), so the
      *  first episode plays without a round trip. */
     fun openDetail(movie: Movie) {
-        val id = movie.id
-        val known = movie.stream
+        // A tile of the wall saved last time carries the pick of last time: the film page asks afresh.
+        val shown = if (library.state.value.fromDisk && library.state.value.movies.any { it === movie }) movie.copy(stream = null) else movie
+        val id = shown.id
+        val known = shown.stream
         if (id != null && known != null) {
-            val key = if (movie.kind == "tv") "tv:$id:1:1" else "m:$id"
+            val key = if (shown.kind == "tv") "tv:$id:1:1" else "m:$id"
             if (!streamCache.containsKey(key)) streamCache[key] = known
         }
         val fromSearch = _ui.value.phase is Phase.Search
-        _ui.update { it.copy(phase = Phase.Detail(movie, fromSearch)) }
+        _ui.update { it.copy(phase = Phase.Detail(shown, fromSearch)) }
     }
 
     fun toLibrary() {
@@ -1154,6 +1162,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (browsingStarted) return
         browsingStarted = true
         library.restore()
+        // The wall as it stood last time, drawn at once; the server's rows replace it as they come.
+        if (!hostChanged) library.showSaved()
         library.loadGenres()
         // pump() appends; after a host change the rows on screen belong to the other server.
         if (hostChanged) { hostChanged = false; library.reload() } else library.pump()
