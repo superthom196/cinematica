@@ -45,6 +45,7 @@ import io.github.superthom196.cinematica.player.SyncAction
 import io.github.superthom196.cinematica.session.LinkState
 import io.github.superthom196.cinematica.session.PlayerLink
 import io.github.superthom196.cinematica.session.PlayerReport
+import io.github.superthom196.cinematica.session.isServerLost
 import io.github.superthom196.cinematica.update.ApkUpdater
 import io.github.superthom196.cinematica.update.AppUpdate
 import io.github.superthom196.cinematica.update.UpdateFailed
@@ -281,6 +282,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     )
     val linkState: StateFlow<LinkState> = link.link
 
+    /**
+     * Counts each return of the server after the reconnecting popup was up (two failed heartbeats in a
+     * row, as [isServerLost] says), so screens that failed while it was gone ask again.
+     */
+    private val _serverBack = MutableStateFlow(0)
+    val serverBack: StateFlow<Int> = _serverBack.asStateFlow()
+
     /** Bumped by any transport key that the activity swallowed, so the OSD can re-show itself. */
     private val _osdPing = MutableStateFlow(0L)
     val osdPing: StateFlow<Long> = _osdPing.asStateFlow()
@@ -345,6 +353,23 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
         startHealthPolling()
         startNowPlayingPolling()
+        viewModelScope.launch {
+            var lost = false
+            link.link.collect { state ->
+                if (isServerLost(state)) lost = true
+                else if (state == LinkState.Connected && lost) { lost = false; onServerBack() }
+            }
+        }
+    }
+
+    /** The server answers again: what failed while it was gone is asked for again. */
+    private fun onServerBack() {
+        _serverBack.value++
+        if (library.state.value.failed) library.pump()
+        viewModelScope.launch {
+            runCatching { api.health() }.onSuccess { h -> _ui.update { it.copy(health = h, healthErr = null) } }
+        }
+        net.refresh()
     }
 
     fun setForeground(foreground: Boolean) {

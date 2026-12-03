@@ -61,12 +61,15 @@ fun DetailScreen(vm: AppViewModel, ui: UiState, movie: Movie) {
     // the detail response only fills this in when the grid knew nothing about the title.
     var shelf by remember(id) { mutableStateOf(movie.shelf) }
 
-    LaunchedEffect(id) {
-        if (id != null) detail = vm.movieDetail(id)
-        if (movie.shelf == null) detail?.shelf?.let { shelf = it }
+    // Both asked again when the server answers after the reconnecting popup, if they had failed.
+    val serverBack by vm.serverBack.collectAsStateWithLifecycle()
+    LaunchedEffect(id, serverBack) {
+        if (id != null && detail == null) detail = vm.movieDetail(id)
+        if (movie.shelf == null && shelf == null) detail?.shelf?.let { shelf = it }
     }
-    LaunchedEffect(id) {
+    LaunchedEffect(id, serverBack) {
         if (id == null || stream != null) return@LaunchedEffect
+        probe = StreamProbe.Pending
         vm.fetchStream(id)
             .onSuccess { stream = it; probe = StreamProbe.Answered }
             .onFailure { probe = StreamProbe.Unreachable }

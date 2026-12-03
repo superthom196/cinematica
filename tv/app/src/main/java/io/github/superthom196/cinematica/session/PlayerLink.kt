@@ -27,6 +27,12 @@ sealed interface LinkState {
     data class Retrying(val err: String, val fails: Int) : LinkState
 }
 
+/**
+ * The server is gone, not blipping: two heartbeats in a row failed (about three seconds, with the
+ * link's backoff). The reconnecting popup goes up on this and comes down on the next good one.
+ */
+fun isServerLost(state: LinkState): Boolean = state is LinkState.Retrying && state.fails >= 2
+
 /** Everything the app reports about itself in one heartbeat. */
 data class PlayerReport(
     val state: String,

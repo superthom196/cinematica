@@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -33,6 +34,7 @@ import androidx.tv.material3.Text
 import io.github.superthom196.cinematica.AppViewModel
 import io.github.superthom196.cinematica.Phase
 import io.github.superthom196.cinematica.session.LinkState
+import io.github.superthom196.cinematica.session.isServerLost
 
 @Composable
 fun AppRoot(vm: AppViewModel) {
@@ -43,9 +45,9 @@ fun AppRoot(vm: AppViewModel) {
     val autoNext by vm.autoNext.collectAsStateWithLifecycle()
     val activity = LocalContext.current as? Activity
 
-    BackHandler {
+    val goBack: () -> Unit = goBack@{
         // The lock screen has nowhere to go but out.
-        if (ui.locked) { activity?.finish(); return@BackHandler }
+        if (ui.locked) { activity?.finish(); return@goBack }
         // Each screen that has somewhere of its own to go handles Back itself (the grid scrolls to
         // the top, the detail screen cancels a buffering job); this is the fallback beneath them.
         when (ui.phase) {
@@ -61,6 +63,13 @@ fun AppRoot(vm: AppViewModel) {
             else -> activity?.finish()
         }
     }
+    BackHandler { goBack() }
+
+    // The server has stopped answering: the screen goes under a popup that reconnects by itself (see
+    // ReconnectPopup). Not over the player, which may still be playing what it has buffered, nor over
+    // the connect screens, which are about the server already.
+    val serverLost = isServerLost(link) && ui.phase !is Phase.Player && ui.phase !is Phase.Connecting &&
+        ui.phase !is Phase.Connect
 
     Box(Modifier.fillMaxSize().background(CinematicaColors.Background)) {
         // Locked: the keypad and nothing else. No screen beneath it to take focus, no bars, no
@@ -69,22 +78,21 @@ fun AppRoot(vm: AppViewModel) {
             PinScreen(vm, ui)
             return@Box
         }
-        when (val phase = ui.phase) {
-            Phase.Connecting -> LoadingScreen(ui)
-            is Phase.Connect -> ConnectScreen(vm, ui)
-            Phase.Library -> LibraryScreen(vm, ui)
-            is Phase.SetupRequired -> SetupRequiredScreen(phase.address)
-            Phase.Search -> SearchScreen(vm)
-            is Phase.Detail -> DetailScreen(vm, ui, phase.movie)
-            Phase.Settings -> SettingsScreen(vm, ui)
-            Phase.Player -> PlayerScreen(vm)
+        // Blurred under the reconnecting popup (Android 12 and later; before that the popup's dimming alone).
+        Box(Modifier.fillMaxSize().then(if (serverLost) Modifier.blur(14.dp) else Modifier)) {
+            when (val phase = ui.phase) {
+                Phase.Connecting -> LoadingScreen(ui)
+                is Phase.Connect -> ConnectScreen(vm, ui)
+                Phase.Library -> LibraryScreen(vm, ui)
+                is Phase.SetupRequired -> SetupRequiredScreen(phase.address)
+                Phase.Search -> SearchScreen(vm)
+                is Phase.Detail -> DetailScreen(vm, ui, phase.movie)
+                Phase.Settings -> SettingsScreen(vm, ui)
+                Phase.Player -> PlayerScreen(vm)
+            }
         }
-        // The only permanent thing at the bottom of a browsing screen: the server has stopped
-        // answering and nothing this app does will work until that is fixed. One blip is not worth
-        // a bar, so it waits for two heartbeats in a row (~6s) and clears on the next good one.
-        val lost = link as? LinkState.Retrying
-        if (lost != null && lost.fails >= 2 && ui.phase !is Phase.Player && ui.phase !is Phase.Connecting && ui.phase !is Phase.Connect) {
-            ServerLostBar(ui.host, lost.err, onChangeAddress = { vm.editServer() }, modifier = Modifier.align(Alignment.BottomCenter))
+        if (serverLost) {
+            ReconnectPopup(ui.host, (link as LinkState.Retrying).err, onChangeAddress = { vm.editServer() }, onBack = goBack)
         }
         // Everything else down here is transient by design: a film being prepared, and toasts.
         // No connection status, no now-playing line.
@@ -124,24 +132,37 @@ fun AppRoot(vm: AppViewModel) {
     }
 }
 
-/** "The server is gone" — the one persistent message a browsing screen ever shows. */
+/**
+ * "The server is gone": nothing this app does works until it answers, so the screen goes under this
+ * popup rather than letting the remote press buttons that would only fail. It keeps no button for
+ * retrying: the heartbeat goes on asking, the popup goes by itself on the first answer, and whatever
+ * failed meanwhile is asked for again (AppViewModel.serverBack). A dialog window, so the remote's
+ * focus stays in it, and goes back to where it was on the screen beneath when it closes.
+ */
 @Composable
-private fun ServerLostBar(host: String, err: String, onChangeAddress: () -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier.fillMaxWidth().background(CinematicaColors.Surface).padding(horizontal = 32.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        StatusDot(CinematicaColors.Danger)
-        HSpace(12.dp)
-        Text(
-            "Can't reach the server at $host — $err",
-            style = MaterialTheme.typography.bodyMedium,
-            color = CinematicaColors.Text,
-            maxLines = 1,
-            modifier = Modifier.weight(1f),
-        )
-        HSpace(16.dp)
-        PillButton("Change address", onClick = onChangeAddress, dense = true)
+private fun ReconnectPopup(host: String, err: String, onChangeAddress: () -> Unit, onBack: () -> Unit) {
+    val change = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { change.requestFocus() } }
+    TvDialog(onDismiss = onBack, width = 460.dp) { armed ->
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("Reconnecting to the server", style = MaterialTheme.typography.titleLarge)
+            VSpace(14.dp)
+            IndeterminateBar(Modifier.fillMaxWidth(), height = 4.dp)
+            VSpace(12.dp)
+            Text(
+                "$host — $err",
+                style = MaterialTheme.typography.bodyMedium,
+                color = CinematicaColors.Muted,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+            VSpace(16.dp)
+            PillButton(
+                "Change address",
+                onClick = { if (armed()) onChangeAddress() },
+                dense = true,
+                modifier = Modifier.focusRequester(change),
+            )
+        }
     }
 }
 
