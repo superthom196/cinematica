@@ -22,11 +22,11 @@ can resolve it.
 ## Install the server
 
 Download the archive and matching checksum from
-[Releases](https://github.com/superthom196/cinematica/releases). For version 1.3.13:
+[Releases](https://github.com/superthom196/cinematica/releases). For version 1.4.0:
 
 ```bash
-sha256sum -c cinematica-server-1.3.13.tar.gz.sha256
-tar xzf cinematica-server-1.3.13.tar.gz
+sha256sum -c cinematica-server-1.4.0.tar.gz.sha256
+tar xzf cinematica-server-1.4.0.tar.gz
 cd cinematica-server
 sudo ./install.sh
 ```
@@ -211,7 +211,7 @@ The TV app can update itself from the server. Download the release's TV APK
 (`Cinematica-TV-<version>.apk`) beside the server archive and give it to the installer:
 
 ```bash
-sudo ./install.sh --tv-apk ../Cinematica-TV-1.3.13.apk
+sudo ./install.sh --tv-apk ../Cinematica-TV-1.4.0.apk
 ```
 
 The server keeps that one APK and hands it only to TV apps older than itself. Each TV's
