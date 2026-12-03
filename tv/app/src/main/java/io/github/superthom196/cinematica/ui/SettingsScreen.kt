@@ -22,6 +22,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.superthom196.cinematica.AppViewModel
 import io.github.superthom196.cinematica.BuildConfig
+import io.github.superthom196.cinematica.update.AppUpdate
 import io.github.superthom196.cinematica.UiState
 import io.github.superthom196.cinematica.api.HifiPlayer
 import io.github.superthom196.cinematica.data.PIN_LENGTH
@@ -48,6 +49,8 @@ fun SettingsScreen(vm: AppViewModel, ui: UiState) {
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     LaunchedEffect(Unit) { vm.refreshHifiPlayers() }
+    LaunchedEffect(Unit) { vm.checkForUpdate() }
+    val update by vm.update.collectAsStateWithLifecycle()
 
     var editingName by remember { mutableStateOf(false) }
     if (editingName) {
@@ -70,6 +73,8 @@ fun SettingsScreen(vm: AppViewModel, ui: UiState) {
             Modifier.width(760.dp).fillMaxSize().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
+            // First, so a newer release is seen the moment Settings opens; nothing when up to date.
+            UpdateRow(update, onUpdate = { vm.startUpdate() })
             SectionLabel("Server")
             SettingRow("Server host", ui.host, modifier = Modifier.focusRequester(first)) { vm.editServer() }
             VSpace(8.dp)
@@ -146,3 +151,25 @@ internal fun hifiPlayerLabel(savedUrl: String?, players: List<HifiPlayer>): Stri
     savedUrl == null -> "Server default"
     else -> players.firstOrNull { it.url == savedUrl }?.name ?: "Saved player not found"
 }
+
+/**
+ * The server's newer release of this app, when there is one: OK downloads it and hands it to
+ * Android's installer, which asks to confirm and opens the new version. Nothing shows when the app
+ * is up to date.
+ */
+@Composable
+private fun UpdateRow(update: AppUpdate, onUpdate: () -> Unit) {
+    when (update) {
+        AppUpdate.None -> Unit
+        is AppUpdate.NoFile -> SettingRow("Update", "The server is on ${update.version}, but it has no TV app to give") { }
+        is AppUpdate.Offer -> SettingRow("Update to ${update.version}", "Press OK · ${megabytes(update.size)}") { onUpdate() }
+        is AppUpdate.Downloading -> SettingRow(
+            "Updating to ${update.offer.version}",
+            "Downloading ${(update.fraction * 100).toInt()}%",
+        ) { }
+        is AppUpdate.Installing -> SettingRow("Updating to ${update.offer.version}", "Installing…") { }
+        is AppUpdate.Failed -> SettingRow("Update to ${update.offer.version}", update.why) { onUpdate() }
+    }
+}
+
+private fun megabytes(bytes: Long): String = if (bytes > 0) "${(bytes + 524_288) / 1_048_576} MB" else "size unknown"

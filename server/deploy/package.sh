@@ -67,6 +67,9 @@ for f in "$SERVER_DIR"/*.py; do
     cp -p "$f" "$ROOT/"
 done
 chmod +x "$ROOT/install.sh"
+# The release this tarball is: install.sh copies it beside the scripts, where
+# appfiles.py reads it to know which TV app this server hands out.
+printf '%s\n' "$version" > "$ROOT/VERSION"
 # The files the page pulls in besides itself, served under /static: the
 # wordmark's face, and hls.js -- vendored rather than fetched from a CDN,
 # so the player works with no third-party origin in its trust chain.

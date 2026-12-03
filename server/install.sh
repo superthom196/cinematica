@@ -31,6 +31,7 @@ DIR="/opt/cinematica"
 SVC_USER=""
 HOST=""
 ADB=""
+TV_APK=""
 INTERACTIVE=1
 DRY=0
 SKIP_DOCKER=0
@@ -84,6 +85,9 @@ Options:
                     works just as well, and survives the IP changing.
   --adb IP:PORT     optional phone remote: lets the server wake the TV app to
                     the foreground over adb. Off unless given.
+  --tv-apk FILE     the TV app of this same release (Cinematica-TV-<version>.apk).
+                    The server hands it to the TV apps, whose Settings then
+                    offer Update. Without it, TVs are updated by hand.
   --non-interactive never prompt; answer every question with its default.
   --dry-run         print the plan and change nothing (does not need root)
   --skip-docker     do not install or start the Stremio container (for
@@ -109,10 +113,12 @@ while [ $# -gt 0 ]; do
         --user)            [ $# -ge 2 ] || die "--user needs a username";  SVC_USER="$2"; shift 2 ;;
         --host)            [ $# -ge 2 ] || die "--host needs a name or IP"; HOST="$2"; shift 2 ;;
         --adb)             [ $# -ge 2 ] || die "--adb needs IP:PORT";      ADB="$2"; shift 2 ;;
+        --tv-apk)          [ $# -ge 2 ] || die "--tv-apk needs a file";    TV_APK="$2"; shift 2 ;;
         --dir=*)           DIR="${1#*=}"; shift ;;
         --user=*)          SVC_USER="${1#*=}"; shift ;;
         --host=*)          HOST="${1#*=}"; shift ;;
         --adb=*)           ADB="${1#*=}"; shift ;;
+        --tv-apk=*)        TV_APK="${1#*=}"; shift ;;
         --non-interactive) INTERACTIVE=0; shift ;;
         --dry-run)         DRY=1; shift ;;
         --skip-docker)     SKIP_DOCKER=1; shift ;;
@@ -122,6 +128,21 @@ while [ $# -gt 0 ]; do
         *)                 usage >&2; die "unknown option: $1" ;;
     esac
 done
+
+# The release this copy is (deploy/package.sh writes it), and the TV app given
+# for it, checked before anything is changed: a wrong file stops the install
+# here, not half way through it.
+RELEASE=""
+if [ -f "$SRC/VERSION" ]; then RELEASE="$(tr -d '[:space:]' < "$SRC/VERSION")"; fi
+if [ -n "$TV_APK" ]; then
+    [ -f "$TV_APK" ] || die "--tv-apk: no such file: $TV_APK"
+    [ -n "$RELEASE" ] || die "--tv-apk needs a release, and this copy has no VERSION file (a repo checkout?)."
+    case "$(basename "$TV_APK")" in
+        "Cinematica-TV-$RELEASE.apk") ;;
+        Cinematica-TV-*.apk) die "--tv-apk: $(basename "$TV_APK") is not the TV app of release $RELEASE." ;;
+    esac
+    [ "$(head -c 2 "$TV_APK")" = "PK" ] || die "--tv-apk: $TV_APK is not an APK."
+fi
 
 DIR="${DIR%/}"
 [ -n "$DIR" ] || die "--dir cannot be empty"
@@ -418,7 +439,7 @@ else
         "$SRC"/*.py "$SRC/index.html" \
         "$SRC/static" "$SRC/docs" "$SRC/deploy" "$SRC/providers" \
         "$DIR/"
-    for extra in INSTALL.md README.md LICENSE install.sh; do
+    for extra in INSTALL.md README.md LICENSE install.sh VERSION; do
         if [ -f "$SRC/$extra" ]; then run cp -p "$SRC/$extra" "$DIR/$extra"; fi
     done
     # Every module, not a list of names: the server is split across them, and
@@ -458,6 +479,26 @@ info "transcode/ and stremio/ ready (owner $SVC_USER; container-written files wi
 if [ "$DRY" != 1 ] && ! sudo -n -u "$PROVIDER_USER" test -r "$DIR/providers/host.py"; then
     warn "$PROVIDER_USER cannot read $DIR/providers/host.py, so Python providers will not start."
     warn "Put Cinematica somewhere every account can read (the default /opt/cinematica is)."
+fi
+
+# ------------------------------------------------------- TV app update ----
+# The TV app updates itself from this server (appfiles.py): it offers Update
+# when the server is a newer release and apps/ holds that release's APK. The
+# APK comes with the release, given here, never fetched from anywhere: a box
+# hands its TVs exactly what it was given. Only the current release's APK is
+# kept; the server would never offer an older one.
+step "TV app update"
+if [ -d "$DIR/apps" ]; then
+    run find "$DIR/apps" -maxdepth 1 -name 'Cinematica-TV-*.apk' ! -name "Cinematica-TV-${RELEASE:-none}.apk" -delete
+fi
+if [ -n "$TV_APK" ]; then
+    run install -d -m 0755 "$DIR/apps"
+    run install -m 0644 "$TV_APK" "$DIR/apps/Cinematica-TV-$RELEASE.apk"
+    info "the TV apps will offer Update to $RELEASE"
+elif [ -f "$DIR/apps/Cinematica-TV-$RELEASE.apk" ]; then
+    info "kept: apps/Cinematica-TV-$RELEASE.apk"
+else
+    info "none given (--tv-apk): TVs are updated by installing the APK by hand"
 fi
 
 # --------------------------------------------------------- state directory ---

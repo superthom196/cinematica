@@ -60,7 +60,12 @@ This also removes the saved server address and other app preferences.
 
 ## Updating and troubleshooting
 
-Install the newer APK over the existing app to retain settings. Android requires
+When the server was installed with its release's TV APK (`install.sh --tv-apk`, see the
+[installation guide](../server/INSTALL.md#updating)), **Settings** offers **Update to
+<version>** at the top whenever the server is newer than the app. Press OK; the app
+downloads the APK from the server and Android installs it, asking first.
+
+Otherwise, install the newer APK over the existing app to retain settings. Android requires
 updates to use the same signing key. A local build may therefore fail to install
 over a published release. Uninstalling first removes app data.
 

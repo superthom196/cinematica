@@ -112,8 +112,9 @@ credentials and private provider URLs from any logs you share.
 
 ## Updates and help
 
-To update the server, unpack the new release and run its installer. Install the
-new TV APK to update the app.
+To update the server, unpack the new release and run its installer. Give the installer
+the release's TV APK too (`--tv-apk Cinematica-TV-<version>.apk`), and each TV app
+offers the update in its Settings; without it, install the new TV APK by hand.
 
 Before updating, back up `/var/lib/cinematica`, which holds provider configuration,
 credentials and the admin account. Also preserve local settings and audio pairing

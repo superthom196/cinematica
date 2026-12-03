@@ -3,6 +3,9 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Settings' Update: the app installs the server's newer APK over itself (update/ApkUpdater.kt).
+         Android still asks the owner, once to allow it and each time to confirm. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- Android TV: leanback launcher, no touchscreen. Leanback is not required so Fire OS,
          which filters on uses-feature but leans on the plain LAUNCHER category, still accepts it. -->
@@ -31,5 +34,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Opens the app again once an update it started itself has replaced it. -->
+        <receiver
+            android:name=".update.AppReplacedReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

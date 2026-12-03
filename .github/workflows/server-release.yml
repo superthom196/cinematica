@@ -111,6 +111,13 @@ jobs:
              curl -fsS -o /dev/null --retry 15 --retry-delay 2 --retry-all-errors \
                http://127.0.0.1:8090/api/health; then
             echo "Installed from the tarball, and /api/health answers."
+            # The TV app's update offer names this release (appfiles.py reads
+            # the VERSION package.sh wrote).
+            served=$(curl -fsS http://127.0.0.1:8090/api/apps | python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])')
+            if [ "$served" != "$VERSION" ]; then
+              echo "::error::/api/apps says version '$served', not '$VERSION'."
+              exit 1
+            fi
             exit 0
           fi
           echo "::error::the installed server never answered /api/health."

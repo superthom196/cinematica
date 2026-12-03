@@ -45,6 +45,10 @@ import io.github.superthom196.cinematica.player.SyncAction
 import io.github.superthom196.cinematica.session.LinkState
 import io.github.superthom196.cinematica.session.PlayerLink
 import io.github.superthom196.cinematica.session.PlayerReport
+import io.github.superthom196.cinematica.update.ApkUpdater
+import io.github.superthom196.cinematica.update.AppUpdate
+import io.github.superthom196.cinematica.update.UpdateFailed
+import io.github.superthom196.cinematica.update.updateFor
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -880,6 +884,45 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     /** SeriesDetailScreen has no other way at the autoplay-next setting. */
     suspend fun currentAutoplayNext(): Boolean = prefs.currentAutoplayNext()
+
+    // ---- updating this app from the server ------------------------------------
+    // The server offers the TV app of the release it is (/api/apps); Settings asks when it opens.
+
+    private val updater = ApkUpdater(application)
+    private val _update = MutableStateFlow<AppUpdate>(AppUpdate.None)
+    val update: StateFlow<AppUpdate> = _update.asStateFlow()
+    private var updateJob: Job? = null
+
+    fun checkForUpdate() {
+        if (updateJob?.isActive == true) return
+        viewModelScope.launch {
+            val resp = runCatching { api.apps() }.getOrNull() ?: return@launch
+            if (updateJob?.isActive != true) _update.value = updateFor(resp, BuildConfig.VERSION_NAME)
+        }
+    }
+
+    fun startUpdate() {
+        val offer = when (val u = _update.value) {
+            is AppUpdate.Offer -> u
+            is AppUpdate.Failed -> u.offer
+            else -> return
+        }
+        if (updateJob?.isActive == true) return
+        _update.value = AppUpdate.Downloading(offer, 0f)
+        updateJob = viewModelScope.launch {
+            try {
+                updater.update(
+                    api.url(offer.path), offer.size,
+                    onProgress = { f -> _update.value = AppUpdate.Downloading(offer, f) },
+                    onInstalling = { _update.value = AppUpdate.Installing(offer) },
+                )
+                // Installed but still running (Android had not closed the app yet): nothing left to offer.
+                _update.value = AppUpdate.None
+            } catch (e: UpdateFailed) {
+                _update.value = AppUpdate.Failed(offer, e.message ?: "The update failed.")
+            }
+        }
+    }
 
     /** "Server host" in Settings: re-run the connect flow without losing the settings entry point. */
     fun editServer() {

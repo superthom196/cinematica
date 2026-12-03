@@ -207,8 +207,18 @@ installer, using the same directory, service user, host and optional adb setting
 The installer preserves runtime settings and provider state, but restarts services;
 update when nothing is playing.
 
-Update the TV app by installing the new APK over the existing app. Use release notes
-to check which server and TV versions belong together.
+The TV app can update itself from the server. Download the release's TV APK
+(`Cinematica-TV-<version>.apk`) beside the server archive and give it to the installer:
+
+```bash
+sudo ./install.sh --tv-apk ../Cinematica-TV-1.3.13.apk
+```
+
+The server keeps that one APK and hands it only to TV apps older than itself. Each TV's
+**Settings** then shows **Update to <version>** at the top; press OK, and Android installs
+it over the app. The first time, Android asks you to allow Cinematica to install apps.
+Without `--tv-apk`, update the TV app by installing the new APK over the existing app
+yourself. Use release notes to check which server and TV versions belong together.
 
 Provider configuration is managed in the browser. Older `.env` provider settings
 are not a substitute for installing and activating a provider. Keep the old file

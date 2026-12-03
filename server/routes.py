@@ -3,6 +3,7 @@
 import hmac, ipaddress, json, os, re, shutil, subprocess, sys, tempfile, threading, time, urllib.error, urllib.parse, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from providers import contract, gateway
+import appfiles
 import browser_play
 import shelf
 
@@ -1127,6 +1128,27 @@ class H(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(chunk)
 
+    def _get_apps(self, p):
+        # The TV app's Settings ask this: the server's release and the APK of
+        # it, when the install brought one (appfiles.py). No admin: the APK is
+        # the same free software anyone can download.
+        return self._send(200, appfiles.listing())
+
+    def _get_app_file(self, p):
+        name = urllib.parse.unquote(p.path[len(appfiles.FILES_PATH):])
+        path = appfiles.local(name)
+        if path is None:
+            return self._send(404, {"err": "not a file of this release"})
+        size = os.path.getsize(path)
+        self.send_response(200)
+        self.send_header("Content-Type", appfiles.APK_TYPE)
+        self.send_header("Content-Length", str(size))
+        self.send_header("Content-Disposition", 'attachment; filename="%s"' % name)
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        with open(path, "rb") as f:
+            shutil.copyfileobj(f, self.wfile, 256 * 1024)
+
     def _get_nowplaying(self, p):
         app = tvlink.app_fresh()
         st = tvlink.tv_playback_state()
@@ -1993,6 +2015,8 @@ class H(BaseHTTPRequestHandler):
         (lambda path: path == "/api/hifi/players", _get_hifi_players),
         (lambda path: path == "/api/netcheck", _get_netcheck),
         (lambda path: path == "/api/health", _get_health),
+        (lambda path: path == "/api/apps", _get_apps),
+        (lambda path: path.startswith(appfiles.FILES_PATH), _get_app_file),
     )
 
     POST_ROUTES = (

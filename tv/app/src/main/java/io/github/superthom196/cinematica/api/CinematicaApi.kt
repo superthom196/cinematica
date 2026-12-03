@@ -246,6 +246,12 @@ class CinematicaApi(private val baseUrlProvider: () -> String) {
 
     suspend fun health(): Health = get(shortReadClient, "/api/health")
 
+    /** The server's release and the TV app's file of it, for Settings' Update. */
+    suspend fun apps(): AppsResp = get(shortReadClient, "/api/apps")
+
+    /** A server path as a whole URL, for what is fetched outside this client (the update's APK). */
+    fun url(path: String): String = "$base$path"
+
     suspend fun hifiPlayers(): HifiPlayersResp = get(shortReadClient, "/api/hifi/players")
 
     suspend fun netcheck(): NetCheck = get(shortReadClient, "/api/netcheck")

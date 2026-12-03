@@ -584,3 +584,17 @@ data class ChannelOpenedReq(val id: String, val video: String, val on: Boolean)
 
 @Serializable
 data class ChannelPlayReq(val id: String, val video: String)
+
+/** `/api/apps`: the server's release, and the apps' files of that release it can hand out. */
+@Serializable
+data class AppsResp(
+    val version: String? = null,
+    val files: Map<String, AppFile> = emptyMap(),
+)
+
+@Serializable
+data class AppFile(
+    val name: String? = null,
+    val size: Long = 0,
+    val url: String? = null,
+)
