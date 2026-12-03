@@ -398,6 +398,16 @@ def run_play_job(mid, picks, runtime_min, title=None, gen=None):
                 # conversion this release would otherwise need never happens.
                 print("hifi: skipping AC3 conversion, TV plays video only", flush=True)
                 needs_fix = False
+                # ...but the bridge decodes the sound to a PCM file beside the
+                # torrent instead. score() judged that from the listing; this
+                # is the real size and length, and catches picks ranked before
+                # hifi was switched on. Nothing plays unchecked: a full disk
+                # stops the film outright.
+                need = (pick.get("gb") or 0) + disk.pcm_gb(adur / 60.0 if adur else runtime_min)
+                if need > disk.cache_gb():
+                    job_set(mid, msg="Candidate %d/%d needs %.1f GB with its hifi audio, more than this disk can hold — trying the next…"
+                                     % (i, total, need))
+                    continue
             if needs_fix and 2 * (pick.get("gb") or 0) > disk.cache_gb():
                 # The conversion is a whole second copy of the film beside the
                 # torrent, and both must fit. Another candidate may carry AC3

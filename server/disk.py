@@ -9,8 +9,11 @@ with 15 GB free filled the disk mid-film and the film simply stopped. The cache
 now gets the smaller of:
   * CACHE_GB, the operator's own ceiling;
   * what is free right now plus what the cache already holds, less
-    DISK_RESERVE_GB (8) left for the OS -- on a 32 GB system drive that is
+    DISK_RESERVE_GB (3) left for the OS -- on a 32 GB system drive that is
     most of what the OS does not already use.
+Each writer is checked against cache_gb() before it starts: the torrent by
+its size, the AC3 copy at twice that, and the Sendspin PCM beside the torrent
+by the film's length (pcm_gb).
 """
 import os, time
 
@@ -69,6 +72,19 @@ def measure(fresh=False):
     with core._lock:
         _m.update(at=now, v=v)
     return v
+
+
+# The Sendspin bridge decodes a film's sound to 48 kHz stereo 16-bit PCM
+# (sendspin_bridge._ensure_decoder) and keeps it beside the torrent while the
+# film plays: 192 kB a second, about 0.64 GB an hour. Only one at a time --
+# a new film drops the last one's.
+PCM_BYTES_PER_SEC = 48000 * 2 * 2
+
+
+def pcm_gb(minutes):
+    """The Sendspin PCM a film this long leaves on the disk, in GB. A film
+    of unknown length counts as 0 here; its probed length is checked later."""
+    return (minutes or 0) * 60 * PCM_BYTES_PER_SEC / GB
 
 
 def cache_gb():

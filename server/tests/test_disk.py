@@ -7,6 +7,8 @@ Rules under test:
 - CACHE_GB still caps it from above;
 - the largest pick follows the cache, so a 32 GB drive refuses a 20 GB film;
 - an AAC release must fit twice (its AC3 copy), an AC3 one only once;
+- with hifi on, a release must fit beside its decoded Sendspin audio --
+  when ranked, and again once probed, the last candidate included;
 - a pack whose real file turns out too big for the disk is dropped as soon as
   its size is known, before anything more is fetched;
 - the moment a film reaches its player, every other torrent goes -- the
@@ -127,14 +129,16 @@ class Picking(DiskBase):
 class AC3Copy(DiskBase):
     """run_play_job: a probed AAC/DTS file needs its AC3 copy to fit too."""
 
-    def play(self, picks, keep_only=lambda h: None):
-        import sendspin, transcode, tvlink
+    def play(self, picks, keep_only=lambda h: None, hifi=False):
+        import queue, sendspin, transcode, tvlink
         prep = {"internal": "http://src", "acodec": "dts", "adur": 9000, "alangs": ["eng"],
                 "acodecs": ["dts"], "aidx": 0, "got": 1, "rate": 1.0}
         begun, launched = [], []
         with mock.patch.object(jobs, "prepare_candidate", return_value=prep), \
                 mock.patch.object(torrents, "keep_only", keep_only), \
-                mock.patch.dict(sendspin._hifi, {"on": False}), \
+                mock.patch.dict(sendspin._hifi, {"on": hifi}), \
+                mock.patch.object(sendspin, "_ss_q", queue.Queue()), \
+                mock.patch.object(config, "SENDSPIN_ENABLED", True), \
                 mock.patch.object(config, "AUDIO_FIX", True), \
                 mock.patch.object(transcode, "transcode_stop_all"), \
                 mock.patch.object(transcode, "transcode_begin",
@@ -177,6 +181,34 @@ class AC3Copy(DiskBase):
         self.assertEqual(launched, [12])
         self.assertEqual(begun, [])
 
+
+
+class HifiAudio(AC3Copy):
+    """With hifi on, the bridge's PCM sits beside the torrent: ~0.64 GB/hour."""
+
+    def test_pcm_size(self):
+        self.assertAlmostEqual(disk.pcm_gb(60), 0.64, places=2)
+        self.assertEqual(disk.pcm_gb(None), 0)
+
+    def test_ranking_leaves_room_for_the_pcm(self):
+        import sendspin
+        self.on(32, 24)                       # cache 16 GB; 150 min of PCM is 1.6
+        self.assertGreater(streams.score(cand(15), runtime_min=150), 0)
+        with mock.patch.dict(sendspin._hifi, {"on": True}), \
+                mock.patch.object(config, "SENDSPIN_ENABLED", True):
+            self.assertEqual(streams.score(cand(15), runtime_min=150), -1)
+            self.assertGreater(streams.score(cand(14), runtime_min=150), 0)
+
+    def test_no_room_for_the_pcm_moves_to_the_next_candidate(self):
+        self.on(32, 24)
+        _begun, launched = self.play([dict(cand(15), infoHash="1" * 40),
+                                      dict(cand(12), infoHash="2" * 40)], hifi=True)
+        self.assertEqual(launched, [12])
+
+    def test_the_last_candidate_without_room_does_not_play(self):
+        self.on(32, 24)
+        _begun, launched = self.play([cand(15)], hifi=True)
+        self.assertEqual(launched, [])
 
 class Pressure(DiskBase):
     PREV, NOW, OTHER = "d" * 40, "e" * 40, "f" * 40

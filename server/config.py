@@ -178,8 +178,10 @@ CACHE_GB     = float(settings.get("CACHE_GB", 30))
 # conversions and the Sendspin PCM all together -- may use whatever is free,
 # but always leaves DISK_RESERVE_GB of it for the OS. Not a share of the drive:
 # on a small system drive the OS is already installed and the rest has no
-# other use, and on a big one CACHE_GB is far below half of it anyway.
-DISK_RESERVE_GB  = float(settings.get("DISK_RESERVE_GB", 8))
+# other use, and on a big one CACHE_GB is far below half of it anyway. 3, not
+# more: on a 32 GB drive that also runs other services, 8 held back too
+# much of it.
+DISK_RESERVE_GB  = float(settings.get("DISK_RESERVE_GB", 3))
 # Emptying on playback end needs the server to have seen the film play and stop,
 # and a restart or an unseen player loses that edge: one install kept ten torrents
 # overnight. So anything nothing has written to for this long is swept anyway.

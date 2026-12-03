@@ -45,4 +45,12 @@ services:
     # until the container was recreated. Nothing here reads a core dump.
     ulimits:
       core: 0
+    # Docker keeps a container's stdout in /var/lib/docker on the system drive,
+    # with no limit unless one is set, and disk.py only watches the cache's
+    # drive. Stremio logs every request, so cap the log at 3 x 10 MB.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     restart: unless-stopped

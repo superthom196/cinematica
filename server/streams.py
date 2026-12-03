@@ -5,7 +5,7 @@ per-episode stream lookups.
 import time
 from providers import contract, gateway
 
-import config, core, disk, mediaprobe, netprofile, catalogue
+import config, core, disk, mediaprobe, netprofile, catalogue, sendspin
 
 # Cinematica used to download IMDb's whole daily ratings dataset on startup,
 # because the old fixed catalogue couldn't sort by IMDb rating and didn't
@@ -170,6 +170,13 @@ def score(c, runtime_min=None, relax=False, kind="movie"):
     # rest are checked once probed.
     if (config.AUDIO_FIX and c["audio"] == "aac" and gb is not None
             and 2 * gb > disk.cache_gb()):
+        return -1
+    # With hifi on, the Sendspin bridge decodes the whole film's sound to a
+    # PCM file beside the torrent, so the two have to fit together. The
+    # browser never uses hifi, but a browser pick ranked here while hifi is on
+    # loses only releases within a gigabyte or two of the cache's limit.
+    if (gb is not None and sendspin._hifi["on"] and config.SENDSPIN_ENABLED
+            and gb + disk.pcm_gb(runtime_min) > disk.cache_gb()):
         return -1
     if c["audio"] == "ac3":
         s_audio = 260          # decodes cleanly on this panel
