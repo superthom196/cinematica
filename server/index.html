@@ -3,10 +3,12 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Cinematica</title>
 <style>
-:root{--bg:#f4f5f7;--card:#fff;--text:#1a1d21;--dim:#5b6270;--line:#e1e4e9;--accent:#2563eb;
-      --ok:#15803d;--warn:#b45309;--bad:#b91c1c;--shadow:0 1px 3px rgba(0,0,0,.08)}
-@media(prefers-color-scheme:dark){:root{--bg:#14161a;--card:#1d2025;--text:#eceef1;--dim:#9aa2b1;
-      --line:#2b2f36;--accent:#5b9dff;--ok:#4ade80;--warn:#fbbf24;--bad:#f87171;--shadow:0 1px 3px rgba(0,0,0,.4)}}
+/* The TV app's charcoal greys and purple, so the page and the TV app look like one product.
+   One dark look, as the TV app's: a player for films sits on a dark ground. --accent-text is
+   the accent's bright tint, for the accent as text on these greys. */
+:root{--bg:#181818;--card:#232323;--raised:#2e2e2e;--text:#f5f5f5;--dim:#9e9e9e;--line:#3a3a3a;
+      --accent:#7c3aed;--accent-text:#a78bfa;--ok:#4ade80;--warn:#fbbf24;--bad:#f87171;
+      --shadow:0 1px 3px rgba(0,0,0,.4);color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);padding:1.25rem 1rem 4rem;
      font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
@@ -26,30 +28,25 @@ header{
   max-width:1180px;margin:0 auto;display:flex;align-items:flex-end;
   justify-content:space-between;gap:.6rem;flex-wrap:wrap;
 }
-/* The wordmark, as the TV app sets it: the name in Alfa Slab One (the face on the ticket-stub
-   logo), served from /static so the phone caches it once. Cream on the dark theme is the ticket's
-   own lettering; the light theme has no dark ground for cream, so it takes the ticket's red. */
-@font-face{font-family:"Alfa Slab One";src:url(/static/alfa-slab-one.ttf) format("truetype");
-  font-weight:400;font-style:normal;font-display:swap}
-:root{--mark:#c8382b}
-@media(prefers-color-scheme:dark){:root{--mark:#f3e6c8}}
+/* The logo and the name, as the TV app sets them: the reel lifted out of its can
+   (tv/third_party/cinematica-logo.svg) drawn light with no tile, then the name in bold spaced
+   capitals in the system's own font. */
 .brand{position:relative}
 .brand h1{
-  margin:0;font-size:1.45rem;font-weight:400;line-height:1;color:var(--mark);
-  font-family:"Alfa Slab One","Rockwell","Roboto Slab",Georgia,serif;
-  text-transform:uppercase;letter-spacing:.03em;
-  /* Alfa Slab One has no ascenders above cap height and the name has no descenders, so the
-     box is trimmed to the capitals -- what the row is sized for. */
-  padding:.05em 0 .02em;
+  margin:0;display:flex;align-items:center;gap:.45em;
+  font-size:1.2rem;font-weight:700;line-height:1;color:var(--text);
+  text-transform:uppercase;letter-spacing:.1em;
 }
+.brand svg{width:1.45em;height:1.45em;flex:none}
 .controls{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;width:100%}
 /* Movies | Series: one pill, the chosen half filled, the other greyed inside it. It sits on
    the wordmark's row, to the right of the name, so the controls row below keeps its width for
    the buttons that grow (the link chip becomes "⚡ 42 Mbps" once measured). */
-.kwrap{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:999px;background:var(--card);
-  align-self:center;margin-left:auto}
-.kwrap button{border:none;border-radius:999px;background:transparent;color:var(--dim);box-shadow:none}
-.kwrap button.on{background:var(--accent);color:#fff}
+.kwrap{display:inline-flex;gap:2px;align-self:center;margin-left:auto}
+.kwrap button{border:none;border-radius:999px;background:transparent;color:var(--dim);box-shadow:none;
+  font-size:.74rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+.kwrap button:hover{background:var(--card)}
+.kwrap button.on{background:var(--raised);color:var(--accent-text)}
 /* A phone is ~360-390px across and the controls must stay on ONE row there: the
    words a button can do without ("Search", "Sort:", the carets) go, and the
    padding tightens. Wider screens get them back. */
@@ -61,7 +58,10 @@ header{
      tighten the pill itself rather than truncate any of its labels */
   .kwrap{gap:1px;padding:2px}
   .kwrap button{padding:.35rem .34rem;font-size:.7rem}
-  /* ...and the wordmark gives up a little, or the pill drops under it */
+  /* ...the tabs' capitals close up, and the name gives way to the logo alone, or the tabs drop
+     under it: spaced capitals are far wider than the mixed case they replaced */
+  .kwrap button{letter-spacing:.06em}
+  .brand h1 span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   .brand h1{font-size:1.05rem}
 }
 @media(max-width:380px){
@@ -261,7 +261,7 @@ code{font-size:.72rem;background:#8881;padding:.1em .35em;border-radius:4px}
 .eprow:last-child{border-bottom:none}
 .eprow:hover,.eprow.sel{background:#8881}
 .eprow.watched>*:not(.ew){opacity:.45}
-.eprow .ew{color:var(--accent);font-weight:700;flex:none}
+.eprow .ew{color:var(--accent-text);font-weight:700;flex:none}
 .eprow .ebar{position:absolute;left:0;bottom:0;height:2px;background:var(--accent)}
 .eprow .en{font-weight:700;color:var(--dim);min-width:1.5rem}
 .eprow .et{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -342,7 +342,12 @@ code{font-size:.72rem;background:#8881;padding:.1em .35em;border-radius:4px}
 </style></head><body>
 <header><div class="hwrap">
   <div class="brand">
-    <h1>Cinematica</h1>
+    <h1><svg viewBox="100 102 312 312" aria-hidden="true" fill="#f5f5f5">
+      <path fill-rule="evenodd" d="M106 268a150 56 0 1 0 300 0a150 56 0 1 0 -300 0zM134 268a122 42 0 1 0 244 0a122 42 0 1 0 -244 0z"/>
+      <path stroke="#181818" stroke-width="12" paint-order="stroke" d="M148 218a108 108 0 1 0 216 0a108 108 0 1 0 -216 0z"/>
+      <g fill="#181818"><circle cx="256" cy="160" r="23"/><circle cx="311" cy="200" r="23"/><circle cx="290" cy="265" r="23"/><circle cx="222" cy="265" r="23"/><circle cx="201" cy="200" r="23"/><circle cx="256" cy="218" r="9"/></g>
+      <path stroke="#181818" stroke-width="12" stroke-linejoin="round" paint-order="stroke" d="M106 268a150 56 0 0 0 300 0L406 356a150 56 0 0 1 -300 0z"/>
+    </svg><span>Cinematica</span></h1>
   </div>
   <div class="kwrap"><button id="kmovie" class="on">Movies</button><button id="ktv">Series</button>
     <button id="kchan" hidden>Channels</button>

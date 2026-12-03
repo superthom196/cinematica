@@ -198,7 +198,6 @@ POLL_PATHS = ("/api/health", "/api/nowplaying", "/api/netcheck",
 
 # Static files served under /static/<name> -> (file under static/, content type).
 STATIC = {
-    "/static/alfa-slab-one.ttf": ("alfa-slab-one.ttf", "font/ttf"),
     # hls.js, vendored and pinned. Only fetched by browsers without native HLS,
     # so Safari and iOS never pay for it. sha256
     # a12e7ee1cd64a69dcdb314157e45dafcba705bfb0b1440b7935cb265d374423e --
